@@ -26,9 +26,12 @@ def api_search():
     roles = [r.strip() for r in b.get("roles", []) if r.strip()][:6]
     if not sources or not roles:
         return jsonify(error="Pick at least one job board and one role."), 400
+    lo, hi = int(b.get("min_exp") or 0), int(b.get("max_exp") or 30)
+    if lo > hi:
+        lo, hi = hi, lo
     jobs, status = scrapers.search(
-        sources, roles, b.get("location") or "India",
-        int(b.get("min_exp") or 0), int(b.get("max_exp") or 30), min(int(b.get("limit") or 15), 30))
+        sources, roles, b.get("location") or "India", lo, hi, min(int(b.get("limit") or 15), 30),
+        b.get("exp_mode", "within"), bool(b.get("include_unstated", True)))
     return jsonify(jobs=jobs, status=status)
 
 

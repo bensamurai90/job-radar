@@ -16,7 +16,7 @@ p.sub{margin:0 0 22px;color:var(--mute);max-width:62ch}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;display:grid;gap:16px}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
 label.f{display:grid;gap:5px;font-weight:500;font-size:14px}
-input[type=text],input[type=number]{padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
+input[type=text],input[type=number],select{padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
 fieldset{border:0;padding:0;margin:0}legend{font-weight:500;font-size:14px;margin-bottom:6px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips label{display:flex;gap:6px;align-items:center;border:1px solid var(--line);padding:6px 10px;border-radius:6px;cursor:pointer}
@@ -65,6 +65,13 @@ td a{color:var(--acc)}
     <label class="f">Max experience (years)<input type="number" id="maxx" min="0" max="30" value="3"></label>
     <label class="f">Results per role per board<input type="number" id="lim" min="5" max="30" value="15"></label>
   </div>
+  <div class="row">
+    <label class="f">Experience match<select id="mode">
+      <option value="within">Required years fit inside my range</option>
+      <option value="overlap">Required years overlap my range</option></select></label>
+    <label class="f">Jobs with no experience listed<select id="unst">
+      <option value="1">Include them</option><option value="0">Hide them</option></select></label>
+  </div>
   <div class="bar"><button class="p" id="go">Search jobs</button><button type="button" id="xl" disabled>Download Excel</button>
   <span class="note" id="hint">Searches can take 20 to 60 seconds.</span></div>
 </form>
@@ -85,7 +92,7 @@ $("#f").addEventListener("submit",async e=>{
   try{
     const r=await fetch("/api/search",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
       roles:checked("role"),sources:checked("src"),location:$("#loc").value,
-      min_exp:$("#minx").value,max_exp:$("#maxx").value,limit:$("#lim").value})});
+      min_exp:$("#minx").value,max_exp:$("#maxx").value,exp_mode:$("#mode").value,include_unstated:$("#unst").value==="1",limit:$("#lim").value})});
     const d=await r.json();
     if(!r.ok)throw new Error(d.error||"Search failed");
     JOBS=d.jobs;render();
@@ -110,7 +117,7 @@ $("#out").addEventListener("click",async e=>{
   try{
     const r=await fetch("/api/people?company="+encodeURIComponent(j.company));
     const d=await r.json();if(!r.ok)throw new Error(d.error);
-    j.contacts=d;cell.innerHTML=`<div class="grp">${block("Recruiters",d.recruiters,d.search_links.recruiters)}${block("Product leads who can refer you",d.managers,d.search_links.managers)}</div>`;
+    j.contacts=d;cell.innerHTML=`${d.note?`<p class="note">${esc(d.note)}</p>`:""}<div class="grp">${block("Recruiters",d.recruiters,d.search_links.recruiters)}${block("Product leads who can refer you",d.managers,d.search_links.managers)}</div>`;
   }catch(err){cell.innerHTML=`<span class="err">${esc(err.message||"Lookup failed")}</span>`}
   b.disabled=false;
 });

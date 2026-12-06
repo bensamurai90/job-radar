@@ -19,3 +19,7 @@ python app.py        # http://127.0.0.1:5000
 - Naukri, Foundit and Indeed often block cloud IPs. The UI shows per-board status. A residential proxy or paid scraping API fixes this.
 - Contacts come from publicly indexed LinkedIn profiles via DuckDuckGo. LinkedIn does not publish office emails, so email shows "Unavailable" unless one appears in the public snippet. Emails are never guessed.
 - Scraping may violate the boards' terms of service. Use for personal job hunting at low volume.
+
+## Optional environment variables (Render > Environment)
+- `SERPER_API_KEY`: free key from serper.dev. Enables reliable recruiter and manager profile lookup.
+- `SCRAPER_PROXY`: `http://user:pass@host:port` of a residential proxy. Helps Naukri and Indeed, which block cloud IPs.
