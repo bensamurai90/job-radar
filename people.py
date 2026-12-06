@@ -1,5 +1,5 @@
 """Finds publicly indexed LinkedIn profiles through a search engine. Never logs in to LinkedIn.
-Set SERPER_API_KEY (free at serper.dev) on Render for reliable results; without it the free
+Set SERPAPI_KEY (serpapi.com) or SERPER_API_KEY (serper.dev) on Render for reliable results; without it the free
 DuckDuckGo fallback is used, which cloud servers are often blocked from.
 Emails are never guessed: 'Unavailable' unless the public snippet itself shows one."""
 import os
@@ -18,6 +18,13 @@ def _serper(query):
                       json={"q": query, "num": 20, "gl": "in"})
     r.raise_for_status()
     return [(x.get("title", ""), x.get("link", ""), x.get("snippet", "")) for x in r.json().get("organic", [])]
+
+
+def _serpapi(query):
+    r = requests.get("https://serpapi.com/search.json", timeout=25,
+                     params={"engine": "google", "q": query, "num": 20, "gl": "in", "api_key": os.environ["SERPAPI_KEY"]})
+    r.raise_for_status()
+    return [(x.get("title", ""), x.get("link", ""), x.get("snippet", "")) for x in r.json().get("organic_results", [])]
 
 
 def _ddg(query):
@@ -53,7 +60,12 @@ def _people(rows, n):
 
 
 def _search(query, n):
-    rows = _serper(query) if os.environ.get("SERPER_API_KEY") else _ddg(query)
+    if os.environ.get("SERPAPI_KEY"):
+        rows = _serpapi(query)
+    elif os.environ.get("SERPER_API_KEY"):
+        rows = _serper(query)
+    else:
+        rows = _ddg(query)
     return _people(rows, n)
 
 
@@ -66,6 +78,6 @@ def find(company):
         res["recruiters"] = _search(f'site:linkedin.com/in "{company}" (recruiter OR "talent acquisition")', 5)
         res["managers"] = _search(f'site:linkedin.com/in "{company}" ("senior product manager" OR "group product manager" OR "head of product" OR "director of product")', 5)
     except Exception:
-        res["note"] = ("Profile search is unavailable from this server. Add a free SERPER_API_KEY in Render's "
+        res["note"] = ("Profile search is unavailable from this server. Add SERPAPI_KEY in Render's "
                        "Environment tab to enable it, or use the LinkedIn links below.")
     return res

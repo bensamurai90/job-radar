@@ -21,5 +21,6 @@ python app.py        # http://127.0.0.1:5000
 - Scraping may violate the boards' terms of service. Use for personal job hunting at low volume.
 
 ## Optional environment variables (Render > Environment)
+- `SERPAPI_KEY`: key from serpapi.com (checked first).
 - `SERPER_API_KEY`: free key from serper.dev. Enables reliable recruiter and manager profile lookup.
 - `SCRAPER_PROXY`: `http://user:pass@host:port` of a residential proxy. Helps Naukri and Indeed, which block cloud IPs.
