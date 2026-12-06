@@ -1,136 +1,63 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Job Radar: product roles</title>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-:root{--bg:#f2f4f7;--card:#fff;--ink:#16202e;--mute:#5d6b7e;--line:#d9dfe7;--acc:#1b4fd8;--accfg:#fff;--bad:#b42318;--ok:#17803d}
-@media (prefers-color-scheme:dark){:root{--bg:#10151d;--card:#18202b;--ink:#e8edf4;--mute:#9aa8ba;--line:#2a3544;--acc:#6b95ff;--accfg:#0b1220;--bad:#ff8a80;--ok:#5ad08a}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif}
-main{max-width:1100px;margin:0 auto;padding:28px 16px 64px}
-h1{font-size:26px;margin:0 0 4px;font-weight:600}
-p.sub{margin:0 0 22px;color:var(--mute);max-width:62ch}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;display:grid;gap:16px}
-.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
-label.f{display:grid;gap:5px;font-weight:500;font-size:14px}
-input[type=text],input[type=number],select{padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
-fieldset{border:0;padding:0;margin:0}legend{font-weight:500;font-size:14px;margin-bottom:6px}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chips label{display:flex;gap:6px;align-items:center;border:1px solid var(--line);padding:6px 10px;border-radius:6px;cursor:pointer}
-.chips input:checked+span{font-weight:600}
-button{font:inherit;cursor:pointer;border-radius:6px;padding:9px 16px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
-button.p{background:var(--acc);color:var(--accfg);border-color:var(--acc);font-weight:600}
-button:disabled{opacity:.55;cursor:wait}
-:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-#status{margin:18px 0 8px;display:flex;gap:8px;flex-wrap:wrap;font-size:13px}
-#status span{padding:3px 9px;border-radius:99px;border:1px solid var(--line)}
-.ok{color:var(--ok)}.err{color:var(--bad)}
-.tablewrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
-table{border-collapse:collapse;width:100%;min-width:760px}
-th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:13px;color:var(--mute);font-weight:500}
-td a{color:var(--acc)}
-.contacts td{background:var(--bg)}
-.grp{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
-.grp h4{margin:0 0 6px;font-size:14px}
-.person{padding:6px 0;border-top:1px solid var(--line);font-size:14px}
-.person small{display:block;color:var(--mute)}
-.empty{color:var(--mute);padding:28px;text-align:center}
-.note{font-size:13px;color:var(--mute)}
-</style>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101010"><title>Job Radar — Find your next move</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
 </head>
 <body>
-<main>
-<h1>Job Radar</h1>
-<p class="sub">Search product roles across LinkedIn, Naukri, Foundit and Indeed, then pull public LinkedIn profiles of recruiters and product leads at each company.</p>
-
-<form class="panel" id="f">
-  <fieldset><legend>Roles</legend>
-    <div class="chips">
-      {% for r in roles %}<label><input type="checkbox" name="role" value="{{r}}" checked><span>{{r}}</span></label>{% endfor %}
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="/"><span class="brand-mark"><i></i><i></i><i></i></span><span>job<span class="orange">radar</span></span></a>
+    <div class="side-label">WORKSPACE</div>
+    <a class="nav-item active" href="#search"><span class="nav-icon">⌕</span> Job search <span class="nav-dot"></span></a>
+    <a class="nav-item" href="#results"><span class="nav-icon">▤</span> Search results</a>
+    <a class="nav-item" href="#results"><span class="nav-icon">♧</span> People & contacts</a>
+    <div class="side-bottom">
+      <div class="side-tip"><div class="tip-icon">✦</div><strong>Your next move starts here.</strong><p>Discover roles, companies and the people who can help you get there.</p></div>
+      <div class="side-footer"><span class="status-pulse"></span> All systems ready <span class="version">v1.0</span></div>
     </div>
-  </fieldset>
-  <fieldset><legend>Job boards</legend>
-    <div class="chips">
-      {% for s in ["linkedin","naukri","foundit","indeed"] %}<label><input type="checkbox" name="src" value="{{s}}" checked><span>{{s|capitalize}}</span></label>{% endfor %}
-    </div>
-  </fieldset>
-  <div class="row">
-    <label class="f">Job location<input type="text" id="loc" value="Bengaluru" placeholder="City or India"></label>
-    <label class="f">Min experience (years)<input type="number" id="minx" min="0" max="30" value="0"></label>
-    <label class="f">Max experience (years)<input type="number" id="maxx" min="0" max="30" value="3"></label>
-    <label class="f">Results per role per board<input type="number" id="lim" min="5" max="30" value="15"></label>
-  </div>
-  <div class="row">
-    <label class="f">Experience match<select id="mode">
-      <option value="within">Required years fit inside my range</option>
-      <option value="overlap">Required years overlap my range</option></select></label>
-    <label class="f">Jobs with no experience listed<select id="unst">
-      <option value="1">Include them</option><option value="0">Hide them</option></select></label>
-  </div>
-  <div class="bar"><button class="p" id="go">Search jobs</button><button type="button" id="xl" disabled>Download Excel</button>
-  <span class="note" id="hint">Searches can take 20 to 60 seconds.</span></div>
-</form>
+  </aside>
 
-<div id="status"></div>
-<div class="tablewrap" id="out"><div class="empty">Run a search to see openings here.</div></div>
-</main>
-<script>
-const $=s=>document.querySelector(s);
-let JOBS=[];
-const esc=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const checked=n=>[...document.querySelectorAll(`input[name=${n}]:checked`)].map(i=>i.value);
+  <main class="main-content">
+    <header class="topbar"><div class="breadcrumb">Workspace <span>/</span> <b>Job discovery</b></div><div class="top-actions"><span class="live-pill"><span></span> LIVE SEARCH</span><div class="avatar">JR</div></div></header>
+    <section class="page-heading" id="search">
+      <div><div class="eyebrow"><span></span> CAREER INTELLIGENCE</div><h1>Find your next <em>move.</em></h1><p class="subheading">One search. Multiple job boards. The right people to connect with.</p></div>
+      <div class="heading-art"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="art-core">↗</div><span class="art-spark spark-one">✳</span><span class="art-spark spark-two">✦</span></div>
+    </section>
 
-$("#f").addEventListener("submit",async e=>{
-  e.preventDefault();
-  const btn=$("#go");btn.disabled=true;btn.textContent="Searching…";
-  $("#status").innerHTML="";$("#out").innerHTML='<div class="empty">Searching job boards…</div>';
-  try{
-    const r=await fetch("/api/search",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-      roles:checked("role"),sources:checked("src"),location:$("#loc").value,
-      min_exp:$("#minx").value,max_exp:$("#maxx").value,exp_mode:$("#mode").value,include_unstated:$("#unst").value==="1",limit:$("#lim").value})});
-    const d=await r.json();
-    if(!r.ok)throw new Error(d.error||"Search failed");
-    JOBS=d.jobs;render();
-    $("#status").innerHTML=Object.entries(d.status).map(([s,v])=>
-      `<span class="${v.error&&!v.count?'err':'ok'}">${esc(s)}: ${v.count} found${v.error?` (${esc(v.error)})`:""}</span>`).join("");
-  }catch(err){$("#out").innerHTML=`<div class="empty err">${esc(err.message)}</div>`}
-  btn.disabled=false;btn.textContent="Search jobs";
-});
+    <section class="search-panel panel">
+      <div class="panel-heading"><div><div class="section-kicker">01 / DISCOVER OPPORTUNITIES</div><h2>Build your search</h2></div><span class="required-note"><b>*</b> Required fields</span></div>
+      <div class="form-grid">
+        <div class="field field-wide"><label>JOB TITLES <span>*</span></label><div class="role-options" id="roleOptions">
+          {% for role in roles %}<label class="check-card"><input type="checkbox" value="{{ role }}" {% if loop.index <= 3 %}checked{% endif %}><span class="fake-check">✓</span><span>{{ role }}</span></label>{% endfor %}
+        </div><div class="custom-role"><input id="customRole" type="text" placeholder="Add another role (e.g. AI Product Manager)"><button id="addRole" type="button" aria-label="Add role">+</button></div></div>
+        <div class="field"><label for="location">LOCATION</label><div class="input-wrap"><span class="input-icon">⌖</span><input id="location" value="India" placeholder="City, state or country"></div><div class="field-hint">Try: Bengaluru, Gurgaon, Remote</div></div>
+        <div class="field"><label>EXPERIENCE RANGE <span>*</span></label><div class="range-row"><div class="input-wrap"><input id="minExp" type="number" min="0" max="30" value="0"><small>MIN</small></div><span class="range-dash">—</span><div class="input-wrap"><input id="maxExp" type="number" min="0" max="30" value="3"><small>MAX</small></div><span class="years">years</span></div><label class="inline-check"><input id="includeUnstated" type="checkbox" checked><span>Include jobs with unstated experience</span></label></div>
+        <div class="field field-wide"><label>JOB BOARDS <span>*</span></label><div class="source-options">
+          <label class="source-card"><input type="checkbox" value="linkedin" checked><span class="source-logo linkedin">in</span><span><b>LinkedIn</b><small>Professional network</small></span><span class="source-check">✓</span></label>
+          <label class="source-card"><input type="checkbox" value="naukri" checked><span class="source-logo naukri">N</span><span><b>Naukri</b><small>India's job portal</small></span><span class="source-check">✓</span></label>
+          <label class="source-card"><input type="checkbox" value="foundit" checked><span class="source-logo foundit">f</span><span><b>Foundit</b><small>Find better work</small></span><span class="source-check">✓</span></label>
+          <label class="source-card"><input type="checkbox" value="indeed"><span class="source-logo indeed">i</span><span><b>Indeed</b><small>Global job search</small></span><span class="source-check">✓</span></label>
+        </div></div>
+        <div class="field"><label>EXPERIENCE MATCH</label><select id="expMode"><option value="within">Entire range fits</option><option value="overlap">Any overlap</option></select><div class="field-hint">Choose how experience requirements are matched.</div></div>
+        <div class="field"><label>RESULTS PER ROLE / BOARD</label><select id="limit"><option value="10">10 results</option><option value="15" selected>15 results</option><option value="20">20 results</option><option value="30">30 results</option></select><div class="field-hint">Maximum 30 results per search.</div></div>
+      </div>
+      <div class="panel-bottom"><div class="privacy-note"><span>◎</span> Public listings only. No LinkedIn login required.</div><button class="primary-button" id="searchBtn"><span class="button-icon">⌕</span> Find opportunities <span class="button-arrow">→</span></button></div>
+    </section>
 
-function render(){
-  $("#xl").disabled=!JOBS.length;
-  if(!JOBS.length){$("#out").innerHTML='<div class="empty">No openings matched. Widen the experience range or try another city.</div>';return}
-  $("#out").innerHTML=`<table><thead><tr><th>Role</th><th>Company</th><th>Location</th><th>Experience</th><th>Board</th><th></th></tr></thead><tbody>`+
-  JOBS.map((j,i)=>`<tr><td><a href="${esc(j.url)}" target="_blank" rel="noopener">${esc(j.title)}</a></td><td>${esc(j.company)}</td><td>${esc(j.location)}</td><td>${esc(j.experience)}</td><td>${esc(j.source)}</td>
-  <td><button data-i="${i}">Find contacts</button></td></tr><tr class="contacts" id="c${i}" hidden><td colspan="6"></td></tr>`).join("")+`</tbody></table>`;
-}
-
-$("#out").addEventListener("click",async e=>{
-  const b=e.target.closest("button[data-i]");if(!b)return;
-  const i=+b.dataset.i,j=JOBS[i],row=$("#c"+i),cell=row.firstElementChild;
-  row.hidden=false;cell.textContent="Looking up public profiles…";b.disabled=true;
-  try{
-    const r=await fetch("/api/people?company="+encodeURIComponent(j.company));
-    const d=await r.json();if(!r.ok)throw new Error(d.error);
-    j.contacts=d;cell.innerHTML=`${d.note?`<p class="note">${esc(d.note)}</p>`:""}<div class="grp">${block("Recruiters",d.recruiters,d.search_links.recruiters)}${block("Product leads who can refer you",d.managers,d.search_links.managers)}</div>`;
-  }catch(err){cell.innerHTML=`<span class="err">${esc(err.message||"Lookup failed")}</span>`}
-  b.disabled=false;
-});
-function block(t,list,link){
-  const items=list.length?list.map(p=>`<div class="person"><a href="${esc(p.linkedin)}" target="_blank" rel="noopener">${esc(p.name)}</a>
-    <small>${esc(p.headline)}</small><small>Email: ${esc(p.email)}</small></div>`).join(""):'<div class="person">Unavailable</div>';
-  return `<div><h4>${t}</h4>${items}<div class="person"><a href="${esc(link)}" target="_blank" rel="noopener">See more on LinkedIn</a></div></div>`;
-}
-
-$("#xl").addEventListener("click",async()=>{
-  const r=await fetch("/api/export",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({jobs:JOBS})});
-  const a=document.createElement("a");a.href=URL.createObjectURL(await r.blob());a.download="pm_jobs.xlsx";a.click();
-});
-</script>
-</body>
-</html>
+    <section class="results-section" id="results">
+      <div class="results-heading"><div><div class="section-kicker">02 / YOUR OPPORTUNITIES</div><h2>Search results <span class="count-badge" id="resultCount">0</span></h2><p id="resultsSubtitle">Your matching roles will appear here.</p></div><button class="export-button" id="exportBtn" disabled><span>↓</span> Export to Excel</button></div>
+      <div class="status-strip" id="statusStrip" hidden></div>
+      <div class="loading-state" id="loadingState" hidden><div class="loader"></div><strong>Scanning the job market</strong><p>Searching selected boards and matching your criteria. This can take a little while.</p><div class="loading-track"><span></span></div></div>
+      <div class="empty-state" id="emptyState"><div class="empty-graphic"><span>⌕</span><i></i><b></b></div><strong>Opportunity is out there.</strong><p>Set your filters above and hit <b>Find opportunities</b> to discover your next role.</p></div>
+      <div class="job-list" id="jobList"></div>
+    </section>
+    <footer class="page-footer"><span>JOB RADAR <b>·</b> BUILT FOR YOUR NEXT CHAPTER</span><span>Results are sourced from publicly accessible job listings.</span></footer>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body></html>
