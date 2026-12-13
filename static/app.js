@@ -1,19 +1,169 @@
-const $ = (s, root=document) => root.querySelector(s);
-const $$ = (s, root=document) => [...root.querySelectorAll(s)];
+const $ = (s, root = document) => root.querySelector(s);
+const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 let currentJobs = [];
-const toast = (msg) => { const el=$('#toast'); el.textContent=msg; el.classList.add('show'); setTimeout(()=>el.classList.remove('show'),2800); };
+const toast = (msg) => { const el = $('#toast'); el.textContent = msg; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 3200); };
+
+// ---------- Roles ----------
 $('#addRole').addEventListener('click', addRole);
-$('#customRole').addEventListener('keydown', e=>{if(e.key==='Enter'){e.preventDefault();addRole();}});
-function addRole(){const input=$('#customRole'), value=input.value.trim();if(!value)return;const exists=$$('#roleOptions input').some(x=>x.value.toLowerCase()===value.toLowerCase());if(exists){toast('That role is already in your search.');return;}const label=document.createElement('label');label.className='check-card';const check=document.createElement('input');check.type='checkbox';check.value=value;check.checked=true;const tick=document.createElement('span');tick.className='fake-check';tick.textContent='✓';const text=document.createElement('span');text.textContent=value;label.append(check,tick,text);$('#roleOptions').append(label);input.value='';}
-function selected(selector){return $$(selector).filter(x=>x.checked).map(x=>x.value)}
-function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function niceDate(s){if(!s)return 'Date not listed';const d=new Date(s);return isNaN(d)?s:d.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});}
+$('#customRole').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addRole(); } });
+function addRole() {
+  const input = $('#customRole'), value = input.value.trim();
+  if (!value) return;
+  if ($$('#roleOptions input').some(x => x.value.toLowerCase() === value.toLowerCase())) { toast('That role is already in your search.'); return; }
+  const label = document.createElement('label'); label.className = 'check-card';
+  const check = document.createElement('input'); check.type = 'checkbox'; check.value = value; check.checked = true;
+  const tick = document.createElement('span'); tick.className = 'fake-check'; tick.textContent = '✓';
+  const text = document.createElement('span'); text.textContent = value;
+  label.append(check, tick, text); $('#roleOptions').append(label); input.value = '';
+}
+function selected(selector) { return $$(selector).filter(x => x.checked).map(x => x.value); }
+function esc(s = '') { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function niceDate(s) {
+  if (!s) return 'Date not listed';
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(s + 'T00:00:00') : new Date(s);
+  return isNaN(d) ? s : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+// ---------- Search ----------
 $('#searchBtn').addEventListener('click', runSearch);
-async function runSearch(){const roles=selected('#roleOptions input'),sources=selected('.source-card input');if(!roles.length||!sources.length){toast('Choose at least one role and one job board.');return;}const min=Number($('#minExp').value||0),max=Number($('#maxExp').value||0);if(min>max){toast('Minimum experience cannot exceed maximum.');return;}
- const payload={roles,sources,location:$('#location').value.trim()||'India',min_exp:min,max_exp:max,limit:Number($('#limit').value),exp_mode:$('#expMode').value,include_unstated:$('#includeUnstated').checked};
- $('#loadingState').hidden=false;$('#emptyState').hidden=true;$('#jobList').innerHTML='';$('#statusStrip').hidden=true;$('#searchBtn').disabled=true;$('#searchBtn').innerHTML='<span class="button-icon">◌</span> Searching…';$('#resultsSubtitle').textContent='Searching selected job boards…';
- try{const res=await fetch('/api/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await res.json();if(!res.ok)throw new Error(data.error||'Search failed');currentJobs=data.jobs||[];renderStatus(data.status||{});renderJobs(currentJobs);$('#resultCount').textContent=currentJobs.length;$('#resultsSubtitle').textContent=currentJobs.length?`Found ${currentJobs.length} matching opportunities for ${payload.location}.`:'No matching jobs found. Try broadening your filters.';$('#exportBtn').disabled=!currentJobs.length;$('#results').scrollIntoView({behavior:'smooth',block:'start'});}catch(e){toast(e.message||'Something went wrong.');$('#resultsSubtitle').textContent='Search could not be completed.';$('#emptyState').hidden=false;}finally{$('#loadingState').hidden=true;$('#searchBtn').disabled=false;$('#searchBtn').innerHTML='<span class="button-icon">⌕</span> Find opportunities <span class="button-arrow">→</span>';}}
-function renderStatus(status){const strip=$('#statusStrip');strip.innerHTML=Object.entries(status).map(([name,s])=>`<span class="status-chip ${s.error?'error':''}"><b>${esc(name[0].toUpperCase()+name.slice(1))}</b> · ${s.error?'Unavailable':`${s.count} found`}${s.error?' — '+esc(s.error):''}</span>`).join('');strip.hidden=!Object.keys(status).length;}
-function renderJobs(jobs){const list=$('#jobList');list.innerHTML='';$('#emptyState').hidden=jobs.length>0;if(!jobs.length)return;jobs.forEach((j,i)=>{const card=document.createElement('article');card.className='job-card';card.dataset.index=i;card.innerHTML=`<div><a class="job-title" href="${esc(j.url)}" target="_blank" rel="noopener">${esc(j.title||'Untitled role')}</a><div class="job-company">${esc(j.company||'Company not listed')}</div><div class="job-meta"><span class="meta-tag">⌖ ${esc(j.location||'Location not listed')}</span><span class="meta-tag">◷ ${esc(j.experience||'Not stated')}</span><span class="meta-tag">${esc(niceDate(j.posted))}</span><span class="meta-tag source-tag">${esc(j.source||'Job board')}</span></div></div><div class="job-actions"><button class="people-btn" data-company="${esc(j.company||'')}">♧ Find people</button><a class="view-job" href="${esc(j.url)}" target="_blank" rel="noopener">View job ↗</a></div>`;list.append(card);});}
-$('#jobList').addEventListener('click',async e=>{const btn=e.target.closest('.people-btn');if(!btn)return;const card=btn.closest('.job-card');let panel=$('.people-panel',card);if(panel){panel.remove();return;}btn.disabled=true;btn.textContent='Searching…';try{const r=await fetch('/api/people?company='+encodeURIComponent(btn.dataset.company));const data=await r.json();if(!r.ok)throw new Error(data.error||'Could not find contacts');panel=document.createElement('div');panel.className='people-panel';const render=(title,arr)=>`<div><h4>${title}</h4>${(arr||[]).length?(arr||[]).map(p=>`<div class="person"><a href="${esc(p.linkedin)}" target="_blank" rel="noopener">${esc(p.name)}</a><small>${esc(p.headline)} · ${esc(p.email)}</small></div>`).join(''):'<div class="person">No public profiles found.</div>'}</div>`;panel.innerHTML=`<div class="people-columns">${render('RECRUITERS',data.recruiters)}${render('PRODUCT LEADERS',data.managers)}</div>${data.note?`<p class="field-hint">${esc(data.note)}</p>`:''}`;card.append(panel);}catch(err){toast(err.message);}finally{btn.disabled=false;btn.textContent='♧ Find people';}});
-$('#exportBtn').addEventListener('click',async()=>{if(!currentJobs.length)return;const btn=$('#exportBtn');btn.disabled=true;try{const r=await fetch('/api/export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jobs:currentJobs})});if(!r.ok)throw new Error('Export failed');const blob=await r.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='job_radar_results.xlsx';a.click();URL.revokeObjectURL(url);toast('Your Excel export is ready.');}catch(e){toast(e.message);}finally{btn.disabled=false;}});
+async function runSearch() {
+  const roles = selected('#roleOptions input'), sources = selected('.source-card input');
+  if (!roles.length || !sources.length) { toast('Choose at least one role and one job board.'); return; }
+  const min = Number($('#minExp').value || 0), max = Number($('#maxExp').value || 0);
+  if (min > max) { toast('Minimum experience cannot exceed maximum.'); return; }
+  const limit = Number($('#limit').value);
+  const payload = { roles, sources, location: $('#location').value.trim() || 'India', min_exp: min, max_exp: max, limit, exp_mode: $('#expMode').value, include_unstated: $('#includeUnstated').checked };
+  $('#loadingState').hidden = false; $('#emptyState').hidden = true; $('#jobList').innerHTML = ''; $('#statusStrip').hidden = true;
+  $('#searchBtn').disabled = true; $('#searchBtn').innerHTML = '<span class="button-icon">◌</span> Searching…';
+  $('#resultsSubtitle').textContent = 'Searching selected job boards…';
+  try {
+    const res = await fetch('/api/search', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Search failed');
+    currentJobs = data.jobs || [];
+    renderStatus(data.status || {}); renderJobs(currentJobs); fillAtsJobs();
+    $('#resultCount').textContent = currentJobs.length;
+    const cap = limit * roles.length;
+    $('#resultsSubtitle').textContent = currentJobs.length
+      ? `${currentJobs.length} jobs in ${payload.location}, newest first. Up to ${limit} per role × ${roles.length} role${roles.length > 1 ? 's' : ''} = max ${cap}.`
+      : 'No matching jobs found. Try broadening your filters.';
+    $('#exportBtn').disabled = !currentJobs.length;
+    $('#results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) {
+    toast(e.message || 'Something went wrong.');
+    $('#resultsSubtitle').textContent = 'Search could not be completed.'; $('#emptyState').hidden = false;
+  } finally {
+    $('#loadingState').hidden = true; $('#searchBtn').disabled = false;
+    $('#searchBtn').innerHTML = '<span class="button-icon">⌕</span> Find opportunities <span class="button-arrow">→</span>';
+  }
+}
+function renderStatus(status) {
+  const strip = $('#statusStrip');
+  strip.innerHTML = Object.entries(status).map(([name, s]) => `<span class="status-chip ${s.error && !s.count ? 'error' : ''}"><b>${esc(name[0].toUpperCase() + name.slice(1))}</b> · ${s.error && !s.count ? 'Unavailable' : `${s.count} shown`}${s.error ? ' — ' + esc(s.error) : ''}</span>`).join('');
+  strip.hidden = !Object.keys(status).length;
+}
+function renderJobs(jobs) {
+  const list = $('#jobList'); list.innerHTML = ''; $('#emptyState').hidden = jobs.length > 0;
+  jobs.forEach((j, i) => {
+    const card = document.createElement('article'); card.className = 'job-card'; card.dataset.index = i;
+    card.innerHTML = `<div><a class="job-title" href="${esc(j.url)}" target="_blank" rel="noopener">${esc(j.title || 'Untitled role')}</a><div class="job-company">${esc(j.company || 'Company not listed')}</div><div class="job-meta"><span class="meta-tag">⌖ ${esc(j.location || 'Location not listed')}</span><span class="meta-tag">◷ ${esc(j.experience || 'Not stated')}</span><span class="meta-tag">${esc(niceDate(j.posted))}</span><span class="meta-tag source-tag">${esc(j.source || 'Job board')}</span>${j.role ? `<span class="meta-tag">⌕ ${esc(j.role)}</span>` : ''}</div></div><div class="job-actions"><button class="ats-btn" data-index="${i}">◎ ATS check</button><button class="people-btn" data-company="${esc(j.company || '')}">♧ Find people</button><a class="view-job" href="${esc(j.url)}" target="_blank" rel="noopener">View job ↗</a></div>`;
+    list.append(card);
+  });
+}
+
+// ---------- People ----------
+$('#jobList').addEventListener('click', async e => {
+  const atsBtn = e.target.closest('.ats-btn');
+  if (atsBtn) { selectAtsJob(atsBtn.dataset.index); $('#ats').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  const btn = e.target.closest('.people-btn'); if (!btn) return;
+  const card = btn.closest('.job-card'); let panel = $('.people-panel', card);
+  if (panel) { panel.remove(); return; }
+  btn.disabled = true; btn.textContent = 'Searching…';
+  try {
+    const r = await fetch('/api/people?company=' + encodeURIComponent(btn.dataset.company));
+    const data = await r.json(); if (!r.ok) throw new Error(data.error || 'Could not find contacts');
+    panel = document.createElement('div'); panel.className = 'people-panel';
+    const render = (title, arr) => `<div><h4>${title}</h4>${(arr || []).length ? arr.map(p => `<div class="person"><a href="${esc(p.linkedin)}" target="_blank" rel="noopener">${esc(p.name)}</a><small>${esc(p.headline)} · ${esc(p.email)}</small></div>`).join('') : '<div class="person">No public profiles found.</div>'}</div>`;
+    panel.innerHTML = `<div class="people-columns">${render('RECRUITERS', data.recruiters)}${render('PRODUCT LEADERS', data.managers)}</div>${data.note ? `<p class="field-hint">${esc(data.note)}</p>` : ''}`;
+    card.append(panel);
+  } catch (err) { toast(err.message); }
+  finally { btn.disabled = false; btn.textContent = '♧ Find people'; }
+});
+
+// ---------- Export ----------
+$('#exportBtn').addEventListener('click', async () => {
+  if (!currentJobs.length) return;
+  const btn = $('#exportBtn'); btn.disabled = true;
+  try {
+    const r = await fetch('/api/export', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jobs: currentJobs }) });
+    if (!r.ok) throw new Error('Export failed');
+    const blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = 'job_radar_results.xlsx'; a.click(); URL.revokeObjectURL(url); toast('Your Excel export is ready.');
+  } catch (e) { toast(e.message); } finally { btn.disabled = false; }
+});
+
+// ---------- ATS analyser ----------
+let jdRequest = 0;
+function fillAtsJobs() {
+  const sel = $('#atsJob');
+  sel.innerHTML = currentJobs.length
+    ? '<option value="">Select a job posting…</option>' + currentJobs.map((j, i) => `<option value="${i}">${esc(j.title)} — ${esc(j.company || 'Company not listed')} (${esc(j.source)}, ${esc(niceDate(j.posted))})</option>`).join('')
+    : '<option value="">Run a search first, then pick a job</option>';
+  sel.disabled = !currentJobs.length;
+  $('#atsJd').value = ''; $('#atsResult').hidden = true;
+  $('#atsJdHint').textContent = 'The description is fetched automatically when possible. Check it, or paste it yourself.';
+}
+function selectAtsJob(index) { $('#atsJob').value = String(index); loadJd(); }
+$('#atsJob').addEventListener('change', loadJd);
+async function loadJd() {
+  const j = currentJobs[Number($('#atsJob').value)];
+  $('#atsResult').hidden = true;
+  if ($('#atsJob').value === '' || !j) return;
+  const token = ++jdRequest, hint = $('#atsJdHint'), box = $('#atsJd');
+  box.value = ''; box.placeholder = 'Fetching the job description…'; hint.textContent = 'Fetching the job description…';
+  try {
+    const r = await fetch('/api/jd?url=' + encodeURIComponent(j.url)); const data = await r.json();
+    if (token !== jdRequest) return;
+    if (!r.ok) throw new Error(data.error);
+    box.value = data.description; hint.textContent = `Fetched from ${j.source}. Check it's complete before analysing.`;
+  } catch (e) {
+    if (token !== jdRequest) return;
+    hint.textContent = e.message || 'Couldn’t fetch the description. Paste it here.';
+  } finally {
+    if (token === jdRequest) box.placeholder = 'Paste the full job description here.';
+  }
+}
+$('#atsResume').addEventListener('change', () => {
+  const f = $('#atsResume').files[0];
+  $('#fileName').textContent = f ? f.name : 'Choose your resume';
+  $('#fileDrop').classList.toggle('has-file', !!f);
+});
+$('#atsBtn').addEventListener('click', async () => {
+  const j = currentJobs[Number($('#atsJob').value)], jd = $('#atsJd').value.trim(), file = $('#atsResume').files[0];
+  if ($('#atsJob').value === '' || !j) { toast('Pick a job posting first.'); return; }
+  if (jd.length < 150) { toast('Add the full job description first.'); return; }
+  if (!file) { toast('Upload your resume first.'); return; }
+  if (file.size > 5 * 1024 * 1024) { toast('That file is over 5 MB.'); return; }
+  const fd = new FormData(); fd.append('resume', file); fd.append('jd', jd); fd.append('title', j.title || ''); fd.append('company', j.company || '');
+  const btn = $('#atsBtn'); btn.disabled = true; btn.innerHTML = '<span class="button-icon">◌</span> Analysing… (up to a minute)';
+  try {
+    const r = await fetch('/api/ats', { method: 'POST', body: fd });
+    const data = await r.json().catch(() => ({ error: 'The server returned an unexpected response.' }));
+    if (!r.ok) throw new Error(data.error || 'Analysis failed');
+    renderAts(data, j);
+  } catch (e) { toast(e.message); }
+  finally { btn.disabled = false; btn.innerHTML = '<span class="button-icon">◎</span> Analyse resume <span class="button-arrow">→</span>'; }
+});
+function renderAts(d, j) {
+  const band = d.score >= 75 ? 'good' : d.score >= 55 ? 'fair' : 'low';
+  const tips = (d.suggestions || []).map(x => `<li>${esc(x)}</li>`).join('');
+  const el = $('#atsResult');
+  el.innerHTML = `
+    <div class="ats-top">
+      <div class="score-ring ${band}" style="--p:${d.score}"><div><b>${d.score}</b><small>/ 100</small></div></div>
+      <div class="ats-summary"><div class="section-kicker">ATS SCORE</div><h3>${d.score}/100 · ${esc(j.title)}${j.company ? ' · ' + esc(j.company) : ''}</h3>
+        <p class="field-hint">40% keyword coverage (counted from your resume text) + 60% AI estimate of skills, experience, education and formatting.</p></div>
+    </div>
+    <div class="ats-card ats-wide"><h4>WHAT TO CHANGE IN YOUR RESUME FOR THIS JOB</h4>${tips ? `<ul>${tips}</ul>` : '<p class="muted">No changes suggested.</p>'}</div>`;
+  el.hidden = false; el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}

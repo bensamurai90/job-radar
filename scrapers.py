@@ -5,6 +5,7 @@ import re
 import time
 import random
 import threading
+from datetime import datetime, timedelta, timezone
 import requests
 from bs4 import BeautifulSoup
 from concurrent.futures import ThreadPoolExecutor
@@ -54,13 +55,52 @@ def parse_exp_desc(text):
     return None, (None, None)
 
 
+MONTH_FMTS = ("%d %b %Y", "%d %B %Y", "%b %d, %Y", "%B %d, %Y", "%d-%m-%Y", "%d/%m/%Y")
+
+
+def parse_posted(v):
+    """Normalise a board's 'posted' value to YYYY-MM-DD. Handles epoch seconds/ms, ISO strings,
+    '3 days ago' style text and a few common date formats. Returns '' when the value can't be read."""
+    if v in (None, ""):
+        return ""
+    today = datetime.now(timezone.utc).date()
+    if isinstance(v, (int, float)) or (isinstance(v, str) and v.strip().isdigit()):
+        ts = float(v)
+        if ts > 1e11:          # milliseconds
+            ts /= 1000
+        try:
+            return datetime.fromtimestamp(ts, timezone.utc).date().isoformat()
+        except (OverflowError, OSError, ValueError):
+            return ""
+    t = str(v).strip().lower()
+    m = re.search(r"\d{4}-\d{2}-\d{2}", t)
+    if m:
+        return m.group(0)
+    if any(w in t for w in ("just now", "today", "hour", "minute", "second", "few")):
+        return today.isoformat()
+    if "yesterday" in t:
+        return (today - timedelta(days=1)).isoformat()
+    m = re.search(r"(\d+)\s*\+?\s*(day|week|month)", t)
+    if m:
+        n = int(m.group(1)) * {"day": 1, "week": 7, "month": 30}[m.group(2)]
+        return (today - timedelta(days=n)).isoformat()
+    for fmt in MONTH_FMTS:
+        try:
+            return datetime.strptime(str(v).strip(), fmt).date().isoformat()
+        except ValueError:
+            pass
+    return ""
+
+
 def job(title, company, location, exp_text, posted, url, source):
     lo, hi = parse_exp(exp_text)
+    posted_date = parse_posted(posted)
     return {
         "title": (title or "").strip(), "company": (company or "").strip(),
         "location": (location or "").strip(),
         "experience": (exp_text or "").strip() or "Not stated",
-        "exp_min": lo, "exp_max": hi, "posted": posted or "", "url": url, "source": source,
+        "exp_min": lo, "exp_max": hi, "posted": posted_date or str(posted or ""), "posted_date": posted_date,
+        "url": url, "source": source,
     }
 
 
@@ -82,7 +122,7 @@ def find_jobs(obj, out=None):
 def linkedin(role, loc, limit, min_exp=0, max_exp=30, **kw):
     s = session()
     base = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
-    params = {"keywords": role, "location": loc, "f_TPR": "r2592000"}
+    params = {"keywords": role, "location": loc, "f_TPR": "r2592000", "sortBy": "DD"}
     if max_exp <= 2:
         params["f_E"] = "1,2"      # internship + entry level
     elif max_exp <= 5:
@@ -133,32 +173,6 @@ def linkedin(role, loc, limit, min_exp=0, max_exp=30, **kw):
     return jobs
 
 
-# ---------- Naukri (internal JSON API) ----------
-def naukri(role, loc, limit, min_exp=0, max_exp=30, **kw):
-    s = session()
-    try:
-        s.get("https://www.naukri.com/", timeout=10)  # pick up session cookies first
-    except Exception:
-        pass
-    s.headers.update({"appid": "109", "systemid": "109", "clientid": "d3skt0p",
-                      "gid": "LOCATION,INDUSTRY,EDUCATION,FAREA_ROLE", "Accept": "application/json",
-                      "Content-Type": "application/json", "Referer": "https://www.naukri.com/"})
-    slug = re.sub(r"[^a-z0-9]+", "-", role.lower()).strip("-")
-    r = s.get("https://www.naukri.com/jobapi/v3/search", params={
-        "noOfResults": min(limit, 50), "urlType": "search_by_keyword", "searchType": "adv",
-        "keyword": role, "location": loc, "experience": (min_exp + max_exp) // 2, "pageNo": 1, "seoKey": f"{slug}-jobs", "src": "jobsearchDesk"}, timeout=20)
-    if r.status_code != 200:
-        raise RuntimeError(f"HTTP {r.status_code} (Naukri blocks many cloud IPs)")
-    out = []
-    for d in r.json().get("jobDetails", [])[:limit]:
-        ph = {p.get("type"): p.get("label") for p in d.get("placeholders", [])}
-        url = d.get("jdURL", "")
-        url = url if url.startswith("http") else "https://www.naukri.com" + url
-        out.append(job(d.get("title"), d.get("companyName"), ph.get("location"), ph.get("experience"),
-                       d.get("footerPlaceholderLabel"), url, "Naukri"))
-    return out
-
-
 # ---------- Foundit (JSON API) ----------
 def foundit(role, loc, limit, min_exp=0, max_exp=30, **kw):
     s = session()
@@ -179,37 +193,33 @@ def foundit(role, loc, limit, min_exp=0, max_exp=30, **kw):
             locs = ", ".join(x if isinstance(x, str) else x.get("city", "") for x in locs)
         url = d.get("seoJdUrl") or d.get("jobUrl") or ""
         url = url if url.startswith("http") else "https://www.foundit.in" + url
-        out.append(job(d.get("title"), d.get("companyName"), locs, str(exp), d.get("postedAt") or "", url, "Foundit"))
+        out.append(job(d.get("title"), d.get("companyName"), locs, str(exp), d.get("postedAt") or d.get("createdAt") or "", url, "Foundit"))
     return out
 
 
-# ---------- Indeed (HTML; often blocked by Cloudflare) ----------
-def indeed(role, loc, limit, **kw):
-    r = session().get("https://in.indeed.com/jobs", params={"q": role, "l": loc, "fromage": 30}, timeout=20)
-    if r.status_code != 200:
-        raise RuntimeError(f"HTTP {r.status_code} (Indeed blocks bots; try a proxy)")
-    soup = BeautifulSoup(r.text, "html.parser")
-    out = []
-    for c in soup.select("div.job_seen_beacon")[:limit]:
-        t = c.select_one("h2 span[title], h2 a span")
-        a = c.select_one("a[data-jk]")
-        co = c.select_one("[data-testid=company-name]")
-        lc = c.select_one("[data-testid=text-layout]")
-        if not (t and a):
-            continue
-        snippet = c.get_text(" ")
-        m = EXP_RE.search(snippet)
-        out.append(job(t.get_text(), co.text if co else "", lc.text if lc else "", m.group(0) if m else "",
-                       "", "https://in.indeed.com/viewjob?jk=" + a["data-jk"], "Indeed"))
-    return out
+SOURCES = {"linkedin": linkedin, "foundit": foundit}
+LOCKS = {"linkedin": threading.Semaphore(1)}  # go gently with LinkedIn
 
 
-SOURCES = {"linkedin": linkedin, "naukri": naukri, "foundit": foundit, "indeed": indeed}
-LOCKS = {"linkedin": threading.Semaphore(1), "naukri": threading.Semaphore(2)}  # go gently with strict sites
+def _exp_ok(j, min_exp, max_exp, exp_mode, include_unstated):
+    lo, hi = j["exp_min"], j["exp_max"]
+    if lo is None:
+        return include_unstated
+    if exp_mode == "overlap":
+        return not (hi < min_exp or lo > max_exp)
+    return min_exp <= lo and hi <= max_exp   # "within": whole required range must sit inside yours
+
+
+def _newest_first(jobs):
+    # ISO dates sort correctly as strings; jobs with no readable date go last. sort() is stable,
+    # so ties keep the board's own order.
+    return sorted(jobs, key=lambda j: j.get("posted_date") or "", reverse=True)
 
 
 def search(sources, roles, location, min_exp, max_exp, limit, exp_mode="within", include_unstated=True):
-    tasks = [(s, r) for s in sources for r in roles]
+    """`limit` is the maximum number of jobs returned PER ROLE, counted across all selected boards
+    (after experience filtering and de-duplication). Total results <= limit x len(roles)."""
+    tasks = [(s, r) for r in roles for s in sources]
     status = {s: {"count": 0, "error": None} for s in sources}
 
     def run(t):
@@ -218,32 +228,33 @@ def search(sources, roles, location, min_exp, max_exp, limit, exp_mode="within",
         if lock:
             lock.acquire()
         try:
-            return s, SOURCES[s](r, location, limit, min_exp=min_exp, max_exp=max_exp), None
+            return s, r, SOURCES[s](r, location, limit, min_exp=min_exp, max_exp=max_exp), None
         except Exception as e:
-            return s, [], str(e)[:160]
+            return s, r, [], str(e)[:160]
         finally:
             if lock:
                 lock.release()
-    jobs, seen = [], set()
+
+    by_role = {r: [] for r in roles}
     with ThreadPoolExecutor(6) as ex:
-        for s, res, err in ex.map(run, tasks):
+        for s, r, res, err in ex.map(run, tasks):
             if err:
                 status[s]["error"] = err
-            for j in res:
-                key = (j["title"].lower(), j["company"].lower(), j["location"].lower())
-                if key in seen or not j["title"]:
-                    continue
-                lo, hi = j["exp_min"], j["exp_max"]
-                if lo is None:
-                    if not include_unstated:
-                        continue
-                elif exp_mode == "overlap":
-                    if hi < min_exp or lo > max_exp:
-                        continue
-                elif lo < min_exp or hi > max_exp:  # "within": whole required range must sit inside yours
-                    continue
-                seen.add(key)
-                j.pop("_id", None)
-                status[s]["count"] += 1
-                jobs.append(j)
-    return jobs, status
+            by_role[r].extend(res)
+
+    jobs, seen = [], set()
+    for r in roles:  # earlier roles claim a job first if two role searches return the same posting
+        kept = 0
+        for j in _newest_first(x for x in by_role[r] if _exp_ok(x, min_exp, max_exp, exp_mode, include_unstated)):
+            key = (j["title"].lower(), j["company"].lower(), j["location"].lower())
+            if not j["title"] or key in seen:
+                continue
+            seen.add(key)
+            j.pop("_id", None)
+            j["role"] = r
+            status[j["source"].lower()]["count"] += 1
+            jobs.append(j)
+            kept += 1
+            if kept >= limit:
+                break
+    return _newest_first(jobs), status
