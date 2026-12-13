@@ -117,13 +117,16 @@ def job_description(url):
             if body:
                 return _clean(body.get_text("\n"))
     try:
-        r = s.get(url, timeout=15)
-        if r.status_code == 200:
-            desc = _jsonld_description(r.text)
-            if desc and len(desc.strip()) > 150:
-                return _clean(desc)
-    except requests.RequestException:
-        pass
+        r = s.get(url, timeout=15, headers={
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "en-IN,en;q=0.9", "Referer": "https://www.google.com/"})
+        desc = _jsonld_description(r.text) if r.status_code == 200 else None
+        log.warning("JD fetch %s -> HTTP %s, %d bytes, jsonld=%s, bot-wall=%s", url[:90], r.status_code, len(r.text),
+                    bool(desc), any(k in r.text[:5000].lower() for k in ("access denied", "akamai", "captcha", "reference #")))
+        if desc and len(desc.strip()) > 150:
+            return _clean(desc)
+    except requests.RequestException as e:
+        log.warning("JD fetch %s -> %s", url[:90], type(e).__name__)
     raise ATSError("Couldn't fetch this job description automatically. Open the job, copy the description "
                    "and paste it into the box.")
 
