@@ -217,10 +217,14 @@ def _newest_first(jobs):
 
 
 def search(sources, roles, location, min_exp, max_exp, limit, exp_mode="within", include_unstated=True):
-    """`limit` is the maximum number of jobs returned PER ROLE, counted across all selected boards
-    (after experience filtering and de-duplication). Total results <= limit x len(roles)."""
+    """`limit` is the TOTAL number of jobs returned, across all selected roles and boards (after experience
+    filtering and de-duplication). Slots are shared fairly: each round takes the next-newest unused job from
+    every role in turn, so one busy role can't crowd out the others; a role that runs out leaves its slots
+    to the rest. The final list is sorted newest first."""
     tasks = [(s, r) for r in roles for s in sources]
     status = {s: {"count": 0, "error": None} for s in sources}
+    # Fetch enough per (board, role) to fill a fair share twice over, without hammering rate-limited boards.
+    per_fetch = min(limit, max(10, 2 * -(-limit // max(len(roles), 1))))
 
     def run(t):
         s, r = t
@@ -228,7 +232,7 @@ def search(sources, roles, location, min_exp, max_exp, limit, exp_mode="within",
         if lock:
             lock.acquire()
         try:
-            return s, r, SOURCES[s](r, location, limit, min_exp=min_exp, max_exp=max_exp), None
+            return s, r, SOURCES[s](r, location, per_fetch, min_exp=min_exp, max_exp=max_exp), None
         except Exception as e:
             return s, r, [], str(e)[:160]
         finally:
@@ -242,19 +246,23 @@ def search(sources, roles, location, min_exp, max_exp, limit, exp_mode="within",
                 status[s]["error"] = err
             by_role[r].extend(res)
 
+    queues = {r: iter(_newest_first(x for x in by_role[r] if _exp_ok(x, min_exp, max_exp, exp_mode, include_unstated)))
+              for r in roles}
     jobs, seen = [], set()
-    for r in roles:  # earlier roles claim a job first if two role searches return the same posting
-        kept = 0
-        for j in _newest_first(x for x in by_role[r] if _exp_ok(x, min_exp, max_exp, exp_mode, include_unstated)):
-            key = (j["title"].lower(), j["company"].lower(), j["location"].lower())
-            if not j["title"] or key in seen:
-                continue
-            seen.add(key)
-            j.pop("_id", None)
-            j["role"] = r
-            status[j["source"].lower()]["count"] += 1
-            jobs.append(j)
-            kept += 1
-            if kept >= limit:
+    while queues and len(jobs) < limit:
+        for r in list(queues):           # one round: each role contributes its next-newest unused job
+            if len(jobs) >= limit:
                 break
+            for j in queues[r]:
+                key = (j["title"].lower(), j["company"].lower(), j["location"].lower())
+                if not j["title"] or key in seen:
+                    continue
+                seen.add(key)
+                j.pop("_id", None)
+                j["role"] = r
+                status[j["source"].lower()]["count"] += 1
+                jobs.append(j)
+                break
+            else:
+                del queues[r]            # this role has no more matching jobs
     return _newest_first(jobs), status

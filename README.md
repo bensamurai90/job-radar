@@ -16,7 +16,7 @@ python app.py          # http://127.0.0.1:5000
 3. The free plan sleeps after inactivity, so the first request can take about a minute.
 
 ## How results are counted
-"Results per role" (10/20/30/40) is the maximum number of jobs returned **per selected role, across all selected boards**, after the experience filter and de-duplication. With 3 roles selected and 20 per role you get at most 60 jobs. Each role keeps its newest matches, and the final list is sorted newest to oldest. Jobs with no readable posting date go last.
+"Number of results" (10/20/30/40) is the **total** number of jobs shown, across all selected roles and boards, after the experience filter and de-duplication. Slots are shared fairly between roles: each round takes the next-newest job from every role in turn, and a role that runs out of matches leaves its slots to the others. The final list is sorted newest to oldest; jobs with no readable posting date go last. You may see fewer than the number picked when not enough jobs match.
 
 ## ATS analyser
 Pick a job from the results (or click **ATS check** on a job card), check the fetched job description (paste it if it couldn't be fetched), upload a PDF, DOCX or TXT resume and click **Analyse**. The result is only the ATS score (X/100) and 3-5 pointers on what to change in the resume for that job.

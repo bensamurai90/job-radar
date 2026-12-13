@@ -43,9 +43,8 @@ async function runSearch() {
     currentJobs = data.jobs || [];
     renderStatus(data.status || {}); renderJobs(currentJobs); fillAtsJobs();
     $('#resultCount').textContent = currentJobs.length;
-    const cap = limit * roles.length;
     $('#resultsSubtitle').textContent = currentJobs.length
-      ? `${currentJobs.length} jobs in ${payload.location}, newest first. Up to ${limit} per role × ${roles.length} role${roles.length > 1 ? 's' : ''} = max ${cap}.`
+      ? `${currentJobs.length} of up to ${limit} jobs in ${payload.location}, newest first${currentJobs.length < limit ? ' (fewer matched your filters)' : ''}.`
       : 'No matching jobs found. Try broadening your filters.';
     $('#exportBtn').disabled = !currentJobs.length;
     $('#results').scrollIntoView({ behavior: 'smooth', block: 'start' });
