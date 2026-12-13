@@ -55,7 +55,7 @@
     <section class="ats-section panel" id="ats">
       <div class="panel-heading"><div><div class="section-kicker">03 / AI ATS ANALYSER</div><h2>Score your resume against a job</h2></div><span class="required-note"><b>*</b> Required fields</span></div>
       <div class="form-grid">
-        <div class="field field-wide"><label for="atsJob">JOB POSTING <span class="req">*</span></label><select id="atsJob" disabled><option value="">Run a search first, then pick a job</option></select><div class="field-hint">Or click <b>ATS check</b> on any job card above.</div></div>
+        <div class="field field-wide"><label for="atsJob">JOB POSTING <span class="req">*</span></label><select id="atsJob"><option value="">Run a search to pick a job, or choose Other</option><option value="other">Other — paste any job description</option></select><div class="field-hint">Or click <b>ATS check</b> on any job card above. Choose <b>Other</b> to check against any job description you paste.</div></div>
         <div class="field field-wide"><label for="atsJd">JOB DESCRIPTION <span class="req">*</span></label><textarea id="atsJd" rows="9" placeholder="Pick a job to fetch its description, or paste the full description here."></textarea><div class="field-hint" id="atsJdHint">The description is fetched automatically when possible. Check it, or paste it yourself.</div></div>
         <div class="field field-wide"><label for="atsResume">RESUME <span class="req">*</span></label><label class="file-drop" id="fileDrop"><input id="atsResume" type="file" accept=".pdf,.docx,.txt"><span class="file-icon">⇪</span><span><b id="fileName">Choose your resume</b><small>PDF, DOCX or TXT · up to 5 MB · text-based PDFs only</small></span></label></div>
       </div>

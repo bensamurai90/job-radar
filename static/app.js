@@ -104,23 +104,38 @@ $('#exportBtn').addEventListener('click', async () => {
 
 // ---------- ATS analyser ----------
 let jdRequest = 0;
+const OTHER_JOB = { title: 'Custom job', company: '', source: 'Other', url: '' };
+const DEFAULT_JD_HINT = 'Pick a job: LinkedIn descriptions are fetched automatically. For Foundit jobs, or "Other", paste the description yourself.';
 function fillAtsJobs() {
   const sel = $('#atsJob');
-  sel.innerHTML = currentJobs.length
-    ? '<option value="">Select a job posting…</option>' + currentJobs.map((j, i) => `<option value="${i}">${esc(j.title)} — ${esc(j.company || 'Company not listed')} (${esc(j.source)}, ${esc(niceDate(j.posted))})</option>`).join('')
-    : '<option value="">Run a search first, then pick a job</option>';
-  sel.disabled = !currentJobs.length;
-  $('#atsJd').value = ''; $('#atsResult').hidden = true;
-  $('#atsJdHint').textContent = 'The description is fetched automatically when possible. Check it, or paste it yourself.';
+  sel.innerHTML = (currentJobs.length ? '<option value="">Select a job posting…</option>' : '<option value="">Run a search to pick a job, or choose Other</option>')
+    + currentJobs.map((j, i) => `<option value="${i}">${esc(j.title)} — ${esc(j.company || 'Company not listed')} (${esc(j.source)}, ${esc(niceDate(j.posted))}${isFoundit(j) ? ' · paste JD' : ''})</option>`).join('')
+    + '<option value="other">Other — paste any job description</option>';
+  $('#atsJd').value = ''; $('#atsJd').placeholder = 'Pick a job posting, or choose Other and paste any job description.';
+  $('#atsResult').hidden = true; $('#atsJdHint').textContent = DEFAULT_JD_HINT;
 }
+const isFoundit = j => (j.source || '').toLowerCase() === 'foundit';
+function selectedAtsJob() { const v = $('#atsJob').value; return v === 'other' ? OTHER_JOB : currentJobs[Number(v)]; }
+const openLink = j => j.url ? ` <a href="${esc(j.url)}" target="_blank" rel="noopener">Open this job on ${esc(j.source)} ↗</a>` : '';
 function selectAtsJob(index) { $('#atsJob').value = String(index); loadJd(); }
 $('#atsJob').addEventListener('change', loadJd);
 async function loadJd() {
-  const j = currentJobs[Number($('#atsJob').value)];
-  $('#atsResult').hidden = true;
-  if ($('#atsJob').value === '' || !j) return;
-  const token = ++jdRequest, hint = $('#atsJdHint'), box = $('#atsJd');
-  box.value = ''; box.placeholder = 'Fetching the job description…'; hint.textContent = 'Fetching the job description…';
+  const v = $('#atsJob').value, j = selectedAtsJob(), hint = $('#atsJdHint'), box = $('#atsJd');
+  const token = ++jdRequest;
+  $('#atsResult').hidden = true; box.value = '';
+  if (v === '' || !j) { box.placeholder = 'Pick a job posting, or choose Other and paste any job description.'; hint.textContent = DEFAULT_JD_HINT; return; }
+  if (v === 'other') {
+    box.placeholder = 'Paste the full job description of any job here (from a company site, email, another job board…).';
+    hint.textContent = 'Other: paste the complete job description, including responsibilities and requirements.';
+    box.focus(); return;
+  }
+  if (isFoundit(j)) {
+    // Foundit's job pages sit behind Akamai bot protection, which blocks our server (HTTP 403), so don't try.
+    box.placeholder = 'Paste the full job description from Foundit here.';
+    hint.innerHTML = '<b class="hint-warn">Foundit job: you’ll need to paste the job description.</b> Foundit blocks automatic fetching. Open the job, copy the full description and paste it above.' + openLink(j);
+    return;
+  }
+  box.placeholder = 'Fetching the job description…'; hint.textContent = 'Fetching the job description…';
   try {
     const r = await fetch('/api/jd?url=' + encodeURIComponent(j.url)); const data = await r.json();
     if (token !== jdRequest) return;
@@ -128,7 +143,7 @@ async function loadJd() {
     box.value = data.description; hint.textContent = `Fetched from ${j.source}. Check it's complete before analysing.`;
   } catch (e) {
     if (token !== jdRequest) return;
-    hint.textContent = e.message || 'Couldn’t fetch the description. Paste it here.';
+    hint.innerHTML = esc(e.message || 'Couldn’t fetch the description. Paste it here.') + openLink(j);
   } finally {
     if (token === jdRequest) box.placeholder = 'Paste the full job description here.';
   }
@@ -139,8 +154,8 @@ $('#atsResume').addEventListener('change', () => {
   $('#fileDrop').classList.toggle('has-file', !!f);
 });
 $('#atsBtn').addEventListener('click', async () => {
-  const j = currentJobs[Number($('#atsJob').value)], jd = $('#atsJd').value.trim(), file = $('#atsResume').files[0];
-  if ($('#atsJob').value === '' || !j) { toast('Pick a job posting first.'); return; }
+  const j = selectedAtsJob(), jd = $('#atsJd').value.trim(), file = $('#atsResume').files[0];
+  if ($('#atsJob').value === '' || !j) { toast('Pick a job posting, or choose Other.'); return; }
   if (jd.length < 150) { toast('Add the full job description first.'); return; }
   if (!file) { toast('Upload your resume first.'); return; }
   if (file.size > 5 * 1024 * 1024) { toast('That file is over 5 MB.'); return; }
@@ -167,3 +182,4 @@ function renderAts(d, j) {
     <div class="ats-card ats-wide"><h4>WHAT TO CHANGE IN YOUR RESUME FOR THIS JOB</h4>${tips ? `<ul>${tips}</ul>` : '<p class="muted">No changes suggested.</p>'}</div>`;
   el.hidden = false; el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
+fillAtsJobs();
