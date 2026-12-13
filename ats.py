@@ -9,6 +9,7 @@ Scoring is split so the model can't drift on arithmetic:
 """
 import io
 import json
+import logging
 import os
 import re
 
@@ -21,6 +22,25 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 MODEL = os.environ.get("OPENROUTER_MODEL", "nvidia/nemotron-3.5-super-vl")
 WEIGHTS = {"keywords": 0.40, "skills": 0.20, "experience": 0.20, "education": 0.10, "formatting": 0.10}
 MAX_RESUME_CHARS, MAX_JD_CHARS = 14000, 9000
+# Nemotron is a reasoning model: on OpenRouter its hidden reasoning tokens count toward max_tokens, so the budget
+# must cover reasoning + the JSON answer. Reasoning effort is kept low; the answer itself is ~600-900 tokens.
+MAX_OUTPUT_TOKENS = 8000
+REQUEST_TIMEOUT = 85          # x2 attempts stays under gunicorn's 180 s timeout
+log = logging.getLogger("ats")
+
+_INT = {"type": "integer", "minimum": 0, "maximum": 100}
+_STRS = {"type": "array", "items": {"type": "string"}}
+ATS_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "ratings": {"type": "object",
+                    "properties": {"skills": _INT, "experience": _INT, "education": _INT, "formatting": _INT},
+                    "required": ["skills", "experience", "education", "formatting"], "additionalProperties": False},
+        "matched_keywords": _STRS, "missing_keywords": _STRS, "suggestions": _STRS,
+    },
+    "required": ["ratings", "matched_keywords", "missing_keywords", "suggestions"],
+    "additionalProperties": False,
+}
 
 
 class ATSError(Exception):
@@ -135,47 +155,89 @@ Rules:
 """
 
 
+def _post(key, payload):
+    try:
+        return requests.post(OPENROUTER_URL, timeout=REQUEST_TIMEOUT, json=payload,
+                             headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+    except requests.Timeout:
+        raise ATSError("The AI took too long to answer. Try again.")
+    except requests.RequestException:
+        raise ATSError("Couldn't reach OpenRouter. Try again in a moment.")
+
+
+def _http_error(r):
+    friendly = {401: "OpenRouter rejected the API key (401). Check OPENROUTER_API_KEY.",
+                402: "OpenRouter says the account has insufficient credits (402).",
+                403: "OpenRouter blocked the request (403): spend limit reached or key disabled.",
+                404: f"OpenRouter can't serve model '{MODEL}' right now (404). Check OPENROUTER_MODEL.",
+                429: "OpenRouter is rate-limiting this key (429). Wait a minute and retry."}
+    try:
+        detail = r.json().get("error", {}).get("message", "")
+    except ValueError:
+        detail = ""
+    return ATSError(friendly.get(r.status_code, f"OpenRouter error {r.status_code}. {detail}".strip()))
+
+
 def _call_model(resume, jd, title, company):
+    """Returns the parsed JSON dict. Attempt 1 asks for schema-enforced JSON with low reasoning effort;
+    attempt 2 (if attempt 1 is rejected or unparseable) drops those optional parameters and retries plain."""
     key = os.environ.get("OPENROUTER_API_KEY", "").strip()
     if not key:
         raise ATSError("OPENROUTER_API_KEY is not set on the server. Add it in Render > Environment (or in .env locally).")
     user = (f"JOB: {title or 'Unknown title'} at {company or 'Unknown company'}\n\n"
-            f"=== JOB DESCRIPTION ===\n{jd[:MAX_JD_CHARS]}\n\n=== RESUME ===\n{resume[:MAX_RESUME_CHARS]}")
-    try:
-        r = requests.post(OPENROUTER_URL, timeout=120,
-                          headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-                          json={"model": MODEL, "temperature": 0.1, "max_tokens": 1800,
-                                "messages": [{"role": "system", "content": SYSTEM_PROMPT},
-                                             {"role": "user", "content": user}]})
-    except requests.RequestException:
-        raise ATSError("Couldn't reach OpenRouter. Try again in a moment.")
-    if r.status_code != 200:
-        friendly = {401: "OpenRouter rejected the API key (401). Check OPENROUTER_API_KEY.",
-                    402: "OpenRouter says the account has insufficient credits (402).",
-                    403: "OpenRouter blocked the request (403): spend limit reached or key disabled.",
-                    404: f"OpenRouter can't serve model '{MODEL}' right now (404). Check OPENROUTER_MODEL.",
-                    429: "OpenRouter is rate-limiting this key (429). Wait a minute and retry."}
+            f"=== JOB DESCRIPTION ===\n{jd[:MAX_JD_CHARS]}\n\n=== RESUME ===\n{resume[:MAX_RESUME_CHARS]}\n\n"
+            "Respond with the JSON object only.")
+    base = {"model": MODEL, "temperature": 0.1, "max_tokens": MAX_OUTPUT_TOKENS,
+            "messages": [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]}
+    attempts = [
+        {**base, "reasoning": {"effort": "low", "exclude": True},
+         "response_format": {"type": "json_schema",
+                             "json_schema": {"name": "ats_result", "strict": True, "schema": ATS_SCHEMA}}},
+        base,
+    ]
+    for n, payload in enumerate(attempts, 1):
+        r = _post(key, payload)
+        if r.status_code == 400 and n < len(attempts):
+            log.warning("ATS attempt %d rejected (400): %s", n, r.text[:300])
+            continue
+        if r.status_code != 200:
+            raise _http_error(r)
         try:
-            detail = r.json().get("error", {}).get("message", "")
+            body = r.json()
+            choice = body["choices"][0]
+        except (ValueError, KeyError, IndexError):
+            log.warning("ATS attempt %d: unexpected body %s", n, r.text[:300])
+            continue
+        msg = choice.get("message") or {}
+        content, reasoning = msg.get("content") or "", msg.get("reasoning") or ""
+        log.warning("ATS attempt %d: provider=%s finish_reason=%s content_chars=%d reasoning_chars=%d usage=%s",
+                    n, body.get("provider"), choice.get("finish_reason"), len(content), len(reasoning),
+                    body.get("usage"))
+        data = _extract_json(content) or _extract_json(reasoning)
+        if data is not None:
+            return data
+        log.warning("ATS attempt %d: no JSON found; content starts %r", n, content[:300])
+    raise ATSError("The AI didn't return a usable result this time. Try again; if it keeps failing, "
+                   "the model may be overloaded.")
+
+
+def _extract_json(text):
+    """Find the ATS JSON object in model output: tolerates <think> blocks, ```json fences and prose around it."""
+    if not text:
+        return None
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
+    text = re.sub(r"```(?:json)?", "", text)
+    decoder, best = json.JSONDecoder(), None
+    for m in re.finditer(r"\{", text):
+        try:
+            obj, _ = decoder.raw_decode(text, m.start())
         except ValueError:
-            detail = ""
-        raise ATSError(friendly.get(r.status_code, f"OpenRouter error {r.status_code}. {detail}".strip()))
-    try:
-        content = r.json()["choices"][0]["message"].get("content") or ""
-    except (ValueError, KeyError, IndexError):
-        raise ATSError("OpenRouter returned an unexpected response. Try again.")
-    return content
-
-
-def _parse_json(content):
-    content = re.sub(r"<think>.*?</think>", "", content, flags=re.S)
-    start, end = content.find("{"), content.rfind("}")
-    if start == -1 or end <= start:
-        raise ATSError("The AI response wasn't valid JSON. Try again.")
-    try:
-        return json.loads(content[start:end + 1])
-    except ValueError:
-        raise ATSError("The AI response wasn't valid JSON. Try again.")
+            continue
+        if isinstance(obj, dict):
+            if "ratings" in obj or "suggestions" in obj:
+                return obj
+            best = best or obj
+    return None if best is None else (best if ("ratings" in best or "suggestions" in best) else None)
 
 
 def _norm(t):
@@ -204,7 +266,7 @@ def analyse(resume, jd, title="", company=""):
     jd = _clean(jd)
     if len(jd) < 150:
         raise ATSError("The job description is too short to score against. Paste the full description.")
-    data = _parse_json(_call_model(resume, jd, title, company))
+    data = _call_model(resume, jd, title, company)
 
     # Re-verify keywords against the actual resume text, so a model mistake can't inflate or deflate the score.
     resume_n = _norm(resume)

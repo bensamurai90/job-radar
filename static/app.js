@@ -145,7 +145,7 @@ $('#atsBtn').addEventListener('click', async () => {
   if (!file) { toast('Upload your resume first.'); return; }
   if (file.size > 5 * 1024 * 1024) { toast('That file is over 5 MB.'); return; }
   const fd = new FormData(); fd.append('resume', file); fd.append('jd', jd); fd.append('title', j.title || ''); fd.append('company', j.company || '');
-  const btn = $('#atsBtn'); btn.disabled = true; btn.innerHTML = '<span class="button-icon">◌</span> Analysing… (up to a minute)';
+  const btn = $('#atsBtn'); btn.disabled = true; btn.innerHTML = '<span class="button-icon">◌</span> Analysing… (can take 1–2 minutes)';
   try {
     const r = await fetch('/api/ats', { method: 'POST', body: fd });
     const data = await r.json().catch(() => ({ error: 'The server returned an unexpected response.' }));
