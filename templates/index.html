@@ -18,12 +18,10 @@
     <a class="nav-item" href="#ats"><span class="nav-icon">◎</span> ATS analyser</a>
     <div class="side-bottom">
       <div class="side-tip"><div class="tip-icon">✦</div><strong>Your next move starts here.</strong><p>Discover roles, companies and the people who can help you get there.</p></div>
-      <div class="side-footer"><span class="status-pulse"></span> All systems ready <span class="version">v1.0</span></div>
     </div>
   </aside>
 
   <main class="main-content">
-    <header class="topbar"><div class="breadcrumb">Workspace <span>/</span> <b>Job discovery</b></div><div class="top-actions"><span class="live-pill"><span></span> LIVE SEARCH</span><div class="avatar">JR</div></div></header>
     <section class="page-heading" id="search">
       <div><div class="eyebrow"><span></span> CAREER INTELLIGENCE</div><h1>Find your next <em>move.</em></h1><p class="subheading">One search. Multiple job boards. The right people to connect with. An ATS check before you apply.</p></div>
       <div class="heading-art"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="art-core">↗</div><span class="art-spark spark-one">✳</span><span class="art-spark spark-two">✦</span></div>
@@ -32,12 +30,12 @@
     <section class="search-panel panel">
       <div class="panel-heading"><div><div class="section-kicker">01 / DISCOVER OPPORTUNITIES</div><h2>Build your search</h2></div><span class="required-note"><b>*</b> Required fields</span></div>
       <div class="form-grid">
-        <div class="field field-wide"><label>JOB TITLES <span>*</span></label><div class="role-options" id="roleOptions">
+        <div class="field field-wide"><label>JOB TITLES <span class="req">*</span></label><div class="role-options" id="roleOptions">
           {% for role in roles %}<label class="check-card"><input type="checkbox" value="{{ role }}" {% if loop.index <= 3 %}checked{% endif %}><span class="fake-check">✓</span><span>{{ role }}</span></label>{% endfor %}
         </div><div class="custom-role"><input id="customRole" type="text" placeholder="Add another role (e.g. AI Product Manager)"><button id="addRole" type="button" aria-label="Add role">+</button></div></div>
         <div class="field"><label for="location">LOCATION</label><div class="input-wrap"><span class="input-icon">⌖</span><input id="location" value="India" placeholder="City, state or country"></div><div class="field-hint">Try: Bengaluru, Gurgaon, Remote</div></div>
-        <div class="field"><label>EXPERIENCE RANGE <span>*</span></label><div class="range-row"><div class="input-wrap"><input id="minExp" type="number" min="0" max="30" value="0"><small>MIN</small></div><span class="range-dash">—</span><div class="input-wrap"><input id="maxExp" type="number" min="0" max="30" value="3"><small>MAX</small></div><span class="years">years</span></div><label class="inline-check"><input id="includeUnstated" type="checkbox" checked><span>Include jobs with unstated experience</span></label></div>
-        <div class="field field-wide"><label>JOB BOARDS <span>*</span></label><div class="source-options">
+        <div class="field"><label>EXPERIENCE RANGE <span class="req">*</span></label><div class="range-row"><div class="input-wrap"><input id="minExp" type="number" min="0" max="30" value="0"><small>MIN</small></div><span class="range-dash">—</span><div class="input-wrap"><input id="maxExp" type="number" min="0" max="30" value="3"><small>MAX</small></div><span class="years">years</span></div><label class="inline-check"><input id="includeUnstated" type="checkbox" checked><span>Include jobs with unstated experience</span></label></div>
+        <div class="field field-wide"><label>JOB BOARDS <span class="req">*</span></label><div class="source-options">
           <label class="source-card"><input type="checkbox" value="linkedin" checked><span class="source-logo linkedin">in</span><span><b>LinkedIn</b><small>Professional network</small></span><span class="source-check">✓</span></label>
           <label class="source-card"><input type="checkbox" value="foundit" checked><span class="source-logo foundit">f</span><span><b>Foundit</b><small>Find better work</small></span><span class="source-check">✓</span></label>
         </div></div>
@@ -57,9 +55,9 @@
     <section class="ats-section panel" id="ats">
       <div class="panel-heading"><div><div class="section-kicker">03 / AI ATS ANALYSER</div><h2>Score your resume against a job</h2></div><span class="required-note"><b>*</b> Required fields</span></div>
       <div class="form-grid">
-        <div class="field field-wide"><label for="atsJob">JOB POSTING <span>*</span></label><select id="atsJob" disabled><option value="">Run a search first, then pick a job</option></select><div class="field-hint">Or click <b>ATS check</b> on any job card above.</div></div>
-        <div class="field field-wide"><label for="atsJd">JOB DESCRIPTION <span>*</span></label><textarea id="atsJd" rows="9" placeholder="Pick a job to fetch its description, or paste the full description here."></textarea><div class="field-hint" id="atsJdHint">The description is fetched automatically when possible. Check it, or paste it yourself.</div></div>
-        <div class="field field-wide"><label for="atsResume">RESUME <span>*</span></label><label class="file-drop" id="fileDrop"><input id="atsResume" type="file" accept=".pdf,.docx,.txt"><span class="file-icon">⇪</span><span><b id="fileName">Choose your resume</b><small>PDF, DOCX or TXT · up to 5 MB · text-based PDFs only</small></span></label></div>
+        <div class="field field-wide"><label for="atsJob">JOB POSTING <span class="req">*</span></label><select id="atsJob" disabled><option value="">Run a search first, then pick a job</option></select><div class="field-hint">Or click <b>ATS check</b> on any job card above.</div></div>
+        <div class="field field-wide"><label for="atsJd">JOB DESCRIPTION <span class="req">*</span></label><textarea id="atsJd" rows="9" placeholder="Pick a job to fetch its description, or paste the full description here."></textarea><div class="field-hint" id="atsJdHint">The description is fetched automatically when possible. Check it, or paste it yourself.</div></div>
+        <div class="field field-wide"><label for="atsResume">RESUME <span class="req">*</span></label><label class="file-drop" id="fileDrop"><input id="atsResume" type="file" accept=".pdf,.docx,.txt"><span class="file-icon">⇪</span><span><b id="fileName">Choose your resume</b><small>PDF, DOCX or TXT · up to 5 MB · text-based PDFs only</small></span></label></div>
       </div>
       <div class="panel-bottom"><div class="privacy-note"><span>◎</span> Your resume is sent to OpenRouter for scoring and isn't stored by Job Radar.</div><button class="primary-button" id="atsBtn"><span class="button-icon">◎</span> Analyse resume <span class="button-arrow">→</span></button></div>
       <div class="ats-result" id="atsResult" hidden></div>
