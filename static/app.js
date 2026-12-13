@@ -83,7 +83,7 @@ $('#jobList').addEventListener('click', async e => {
     const data = await r.json(); if (!r.ok) throw new Error(data.error || 'Could not find contacts');
     panel = document.createElement('div'); panel.className = 'people-panel';
     const render = (title, arr) => `<div><h4>${title}</h4>${(arr || []).length ? arr.map(p => `<div class="person"><a href="${esc(p.linkedin)}" target="_blank" rel="noopener">${esc(p.name)}</a><small>${esc(p.headline)} · ${esc(p.email)}</small></div>`).join('') : '<div class="person">No public profiles found.</div>'}</div>`;
-    panel.innerHTML = `<div class="people-columns">${render('RECRUITERS', data.recruiters)}${render('PRODUCT LEADERS', data.managers)}</div>${data.note ? `<p class="field-hint">${esc(data.note)}</p>` : ''}`;
+    panel.innerHTML = `<div class="people-columns">${render('RECRUITERS', data.recruiters)}${render('PRODUCT LEADERS', data.managers)}</div>${data.note ? `<p class="field-hint">${esc(data.note)}</p>` : ''}${data.search_links ? `<p class="field-hint people-links">Search LinkedIn yourself: <a href="${esc(data.search_links.recruiters)}" target="_blank" rel="noopener">recruiters ↗</a> · <a href="${esc(data.search_links.managers)}" target="_blank" rel="noopener">product leaders ↗</a></p>` : ''}`;
     card.append(panel);
   } catch (err) { toast(err.message); }
   finally { btn.disabled = false; btn.textContent = '♧ Find people'; }
