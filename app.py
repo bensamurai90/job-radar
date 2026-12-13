@@ -10,6 +10,7 @@ from openpyxl.styles import Font
 import scrapers
 import people
 import ats
+import roles as role_rules
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024  # 5 MB resume uploads
@@ -19,7 +20,7 @@ DEFAULT_ROLES = ["Associate Product Manager", "Product Associate", "Product Anal
 
 @app.get("/")
 def index():
-    return render_template("index.html", roles=DEFAULT_ROLES)
+    return render_template("index.html", roles=DEFAULT_ROLES, role_rules=role_rules.client_rules())
 
 
 @app.get("/healthz")
@@ -31,7 +32,12 @@ def health():
 def api_search():
     b = request.get_json(force=True)
     sources = [s for s in b.get("sources", []) if s in scrapers.SOURCES]
-    roles = [r.strip() for r in b.get("roles", []) if r.strip()][:6]
+    roles = []
+    for r in [r for r in b.get("roles", []) if isinstance(r, str) and r.strip()][:6]:
+        clean, why = role_rules.validate_role(r)
+        if why:
+            return jsonify(error=f"“{r.strip()[:60]}”: {why}"), 400
+        roles.append(clean)
     if not sources or not roles:
         return jsonify(error="Pick at least one job board and one role."), 400
     lo, hi = int(b.get("min_exp") or 0), int(b.get("max_exp") or 30)
