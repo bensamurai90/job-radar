@@ -1,6 +1,6 @@
 """Job-title validation. A custom role is accepted only if it looks like a job title:
 
-1. 2-60 characters, letters/digits and the punctuation job titles use (& + / . , ( ) # -), at most 6 words.
+1. 2-60 characters, letters/digits and the punctuation job titles use (& + / . , ( ) # ' -), at most 6 words.
 2. No blocked word (sexual, abusive or profane terms).
 3. At least one recognised role word (Manager, Analyst, Engineer, Intern, ...) or a standard abbreviation
    (PM, SDE, QA, ...). This is what stops names of people and random phrases.
@@ -11,7 +11,7 @@ and the server re-checks every search request.
 import re
 
 MAX_LEN, MAX_WORDS = 60, 6
-ALLOWED = re.compile(r"^[A-Za-z0-9 &+/.,()#-]+$")
+ALLOWED = re.compile(r"^[A-Za-z0-9 &+/.,()#'\u2019-]+$")
 
 ROLE_WORDS = {
     # core role nouns
@@ -27,11 +27,69 @@ ROLE_WORDS = {
     "therapist", "psychologist", "counsellor", "counselor", "lawyer", "counsel", "paralegal", "chef", "cook",
     "driver", "mechanic", "electrician", "plumber", "technologist", "investigator", "generalist", "evangelist",
     "advocate", "fellow", "graduate", "fresher", "principal", "staff", "worker", "member", "steward", "expert",
-    "manager", "management", "sales", "marketing", "operations", "devops", "support",
+    "management", "sales", "marketing", "operations", "devops", "support", "master", "marketer", "quant",
+    "cofounder",
     # abbreviations
     "pm", "apm", "tpm", "gpm", "sde", "swe", "sre", "qa", "ba", "bi", "hr", "hrbp", "vp", "svp", "avp", "ceo", "cto",
-    "cfo", "coo", "cpo", "cmo", "ux", "ui", "ml",
+    "cfo", "coo", "cpo", "cmo", "cxo", "cio", "ciso", "ux", "ui", "ml", "mlops", "sdet", "dba", "gm", "bde", "bdm",
+    "kam", "sdr", "bdr", "ae",
 }
+
+# Shown as type-ahead suggestions under "Add another job title". Every entry must pass validate_role
+# (checked by the test suite). Grouped only for readability.
+SUGGESTED_ROLES = [
+    # Product & program
+    "Associate Product Manager", "APM", "Product Manager", "PM", "Senior Product Manager", "Group Product Manager",
+    "Principal Product Manager", "Technical Product Manager", "AI Product Manager", "Growth Product Manager",
+    "Platform Product Manager", "Product Owner", "Product Analyst", "Product Associate", "Product Operations Manager",
+    "Product Marketing Manager", "Director of Product", "Head of Product", "VP Product", "Chief Product Officer",
+    "Program Manager", "Technical Program Manager", "Project Manager", "Scrum Master", "Founder's Office",
+    "Chief of Staff", "Business Analyst", "Strategy Analyst", "Strategy Manager", "Business Operations Manager",
+    # Engineering
+    "Software Engineer", "SDE", "SDE 1", "SDE 2", "SDE 3", "Senior Software Engineer", "Staff Engineer",
+    "Principal Engineer", "Engineering Manager", "Frontend Developer", "Backend Developer", "Full Stack Developer",
+    "Mobile Developer", "Android Developer", "iOS Developer", "React Developer", "Java Developer", "Python Developer",
+    "Node.js Developer", "DevOps Engineer", "Site Reliability Engineer", "SRE", "Cloud Engineer", "Platform Engineer",
+    "Security Engineer", "Cybersecurity Analyst", "Network Engineer", "Embedded Engineer", "Firmware Engineer",
+    "Game Developer", "Blockchain Developer", "Solutions Architect", "Software Architect", "Head of Engineering",
+    "VP Engineering", "CTO",
+    # Quality
+    "QA Engineer", "QA", "Software Tester", "Tester", "Automation Test Engineer", "SDET", "Manual Tester",
+    "Performance Test Engineer", "QA Lead",
+    # Data & AI
+    "Data Scientist", "Senior Data Scientist", "Data Analyst", "Senior Data Analyst", "Data Engineer",
+    "Senior Data Engineer", "Lead Data Engineer", "Analytics Engineer", "Machine Learning Engineer", "ML Engineer",
+    "AI Engineer", "Generative AI Engineer", "Prompt Engineer", "Applied Scientist", "Research Scientist",
+    "NLP Engineer", "Computer Vision Engineer", "MLOps Engineer", "BI Analyst", "Business Intelligence Developer",
+    "Data Architect", "Database Administrator", "Statistician", "Quantitative Analyst",
+    # Design
+    "Product Designer", "UX Designer", "UI Designer", "UI/UX Designer", "UX Researcher", "Visual Designer",
+    "Interaction Designer", "Graphic Designer", "Motion Designer", "Design Lead",
+    # Leadership & founders
+    "CEO", "COO", "CFO", "CMO", "Founder", "Co-founder", "General Manager",
+    # Business, sales & customer
+    "Operations Manager", "Operations Executive", "Business Development Manager", "Business Development Executive",
+    "Sales Executive", "Account Executive", "Account Manager", "Key Account Manager", "Inside Sales Representative",
+    "Sales Engineer", "Solutions Engineer", "Pre-Sales Consultant", "Customer Success Manager",
+    "Customer Support Executive", "Implementation Consultant", "Category Manager", "Supply Chain Manager",
+    "Procurement Manager",
+    # Marketing & content
+    "Marketing Manager", "Digital Marketing Executive", "Performance Marketing Manager", "Growth Marketer",
+    "Growth Manager", "Brand Manager", "SEO Specialist", "Social Media Manager", "Content Writer", "Copywriter",
+    "Technical Writer",
+    # People, finance, consulting & legal
+    "HR Manager", "HR Business Partner", "HR Executive", "Talent Acquisition Specialist", "Recruiter",
+    "Technical Recruiter", "Financial Analyst", "Finance Manager", "Chartered Accountant", "Accountant",
+    "Investment Banking Analyst", "Investment Analyst", "Equity Research Analyst", "Venture Capital Associate",
+    "Risk Analyst", "Compliance Officer", "Legal Counsel", "Management Consultant", "Strategy Consultant",
+    "Associate Consultant", "Business Consultant",
+    # IT
+    "IT Support Engineer", "System Administrator",
+    # Early career
+    "Management Trainee", "Graduate Engineer Trainee", "Product Management Intern", "Software Engineering Intern",
+    "Data Science Intern", "Business Analyst Intern",
+]
+
 
 BLOCKED_WORDS = {
     "sex", "sexy", "sexual", "porn", "porno", "pornstar", "nude", "nudes", "naked", "xxx", "nsfw", "escort",

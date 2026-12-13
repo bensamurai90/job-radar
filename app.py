@@ -20,7 +20,8 @@ DEFAULT_ROLES = ["Associate Product Manager", "Product Associate", "Product Anal
 
 @app.get("/")
 def index():
-    return render_template("index.html", roles=DEFAULT_ROLES, role_rules=role_rules.client_rules())
+    return render_template("index.html", roles=DEFAULT_ROLES, role_rules=role_rules.client_rules(),
+                           role_suggestions=role_rules.SUGGESTED_ROLES)
 
 
 @app.get("/healthz")
