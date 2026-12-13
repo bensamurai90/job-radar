@@ -6,20 +6,18 @@ const toast = (msg) => { const el = $('#toast'); el.textContent = msg; el.classL
 // ---------- Roles ----------
 $('#addRole').addEventListener('click', addRole);
 $('#customRole').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addRole(); } });
-// Mirrors roles.py: a custom role must look like a job title (the server re-checks every search).
+// Mirrors roles.py: only titles on the allowlist are accepted (the server re-checks every search).
+const normRole = t => (t || '').toLowerCase().replace(/[\u2019']/g, '').replace(/([a-z])(?=[0-9])/g, '$1 ').replace(/([0-9])(?=[a-z])/g, '$1 ').replace(/[^a-z0-9]+/g, ' ').trim();
 function validateRole(raw) {
-  const R = window.ROLE_RULES; const role = (raw || '').replace(/\s+/g, ' ').trim();
-  if (!R) return { role };
-  if (role.length < 2) return { error: 'Job title is too short.' };
-  if (role.length > R.maxLen) return { error: `Keep job titles under ${R.maxLen} characters.` };
-  if (!new RegExp(R.allowed).test(role)) return { error: 'Use letters, numbers and normal job-title punctuation only.' };
-  if (role.split(' ').length > R.maxWords) return { error: `Keep job titles to ${R.maxWords} words or fewer.` };
-  const words = role.toLowerCase().match(/[a-z0-9]+/g) || [];
-  const sing = w => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) ? w.slice(0, -1) : w;
-  const has = (set, w) => set.includes(w) || set.includes(sing(w));
-  if (words.some(w => has(R.blocked, w))) return { error: "That isn't a job title we can search for." };
-  if (!words.some(w => has(R.roleWords, w))) return { error: "That doesn't look like a job title. Include a role word such as Manager, Analyst, Engineer, Designer, Associate or Intern." };
-  return { role };
+  const list = (window.ROLE_RULES || {}).roles || [];
+  const role = (raw || '').replace(/\s+/g, ' ').trim();
+  if (!role) return { error: 'Enter a job title.' };
+  const key = normRole(role), match = list.find(r => normRole(r) === key);
+  if (match) return { role: match };
+  const words = new Set(key.split(' '));
+  const hints = list.map(r => [normRole(r).split(' ').filter(w => words.has(w)).length, -normRole(r).length, r])
+    .filter(x => x[0] > 0).sort((a, b) => b[0] - a[0] || b[1] - a[1]).slice(0, 3).map(x => x[2]);
+  return { error: "That job title isn't on the supported list." + (hints.length ? ` Did you mean: ${hints.join(', ')}?` : ' Try titles like Product Manager, SDE or Data Scientist.') };
 }
 function addRole() {
   const input = $('#customRole');
